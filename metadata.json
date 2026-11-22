@@ -1,0 +1,6 @@
+{
+  "name": "TikCash",
+  "description": "Assista vídeos curtos, curta, comente e siga criadores para ganhar recompensas em dólar no estilo TikTok.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

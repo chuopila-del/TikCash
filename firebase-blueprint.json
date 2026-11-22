@@ -1,0 +1,402 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user wallet and freelancer account profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "savedUserHandle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "balanceUsd": {
+          "type": "number"
+        },
+        "totalEarnedUsd": {
+          "type": "number"
+        },
+        "totalWithdrawnUsd": {
+          "type": "number"
+        },
+        "referredBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastProofId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastReferralId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dailyVideosCount": {
+          "type": "number",
+          "description": "Count of videos watched in the active 24h cycle (max 10)."
+        },
+        "dailyWindowStartAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp starting the current 24h cycle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "balanceUsd",
+        "totalEarnedUsd",
+        "totalWithdrawnUsd",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReferrerPublic": {
+      "title": "ReferrerPublic",
+      "description": "Minimal non-PII referrer handle card for validating invite links.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt"]
+    },
+    "TikTokTask": {
+      "title": "TikTokTask",
+      "description": "Freelancer engagement job for a specific TikTok video link.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorHandle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "creatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "creatorInitials": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "creatorAccent": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "tiktokUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500
+        },
+        "requiredComment": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "baseRewardUsd": {
+          "type": "number"
+        },
+        "followBonusUsd": {
+          "type": "number"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "creatorHandle",
+        "creatorName",
+        "creatorInitials",
+        "creatorAccent",
+        "verified",
+        "category",
+        "title",
+        "tiktokUrl",
+        "requiredComment",
+        "baseRewardUsd",
+        "followBonusUsd",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "ProofSubmission": {
+      "title": "ProofSubmission",
+      "description": "Controlled automatic verification proof record per user and task.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "taskId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "tiktokUserHandle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "commentVerified": {
+          "type": "boolean"
+        },
+        "claimedCore": {
+          "type": "boolean"
+        },
+        "claimedFollow": {
+          "type": "boolean"
+        },
+        "approvedCore": {
+          "type": "boolean"
+        },
+        "approvedFollow": {
+          "type": "boolean"
+        },
+        "depositedUsd": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["auto_approved", "revoked"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "taskId",
+        "userId",
+        "userName",
+        "tiktokUserHandle",
+        "commentVerified",
+        "claimedCore",
+        "claimedFollow",
+        "approvedCore",
+        "approvedFollow",
+        "depositedUsd",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Ledger entry for controlled automatic deposits, referral bonuses, withdrawals, and revocations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["core_task", "follow_bonus", "referral_bonus", "withdraw", "revoke"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "amount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Concluído", "Estornado"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "type",
+        "title",
+        "detail",
+        "amount",
+        "status",
+        "createdAt"
+      ]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Tracks an invited friend signup so the referrer can claim their $3.00 USD bonus.",
+      "type": "object",
+      "properties": {
+        "referredUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referrerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referredName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "rewardUsd": {
+          "type": "number"
+        },
+        "claimedByReferrer": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "referredUid",
+        "referrerId",
+        "referredName",
+        "rewardUsd",
+        "claimedByReferrer",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile and USD wallet balance."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User financial ledger entries."
+    },
+    "/proofs/{proofId}": {
+      "schema": { "$ref": "#/entities/ProofSubmission" },
+      "description": "Controlled automatic deposit proof per user and task, auditable by admin."
+    },
+    "/referrers/{userId}": {
+      "schema": { "$ref": "#/entities/ReferrerPublic" },
+      "description": "Public non-PII referrer card used to verify invite codes."
+    },
+    "/referrals/{referredUid}": {
+      "schema": { "$ref": "#/entities/Referral" },
+      "description": "Referral link record created once per invited user."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TikTokTask" },
+      "description": "TikTok engagement tasks published by admins."
+    }
+  }
+}

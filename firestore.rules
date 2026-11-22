@@ -1,0 +1,412 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'badelustre@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'balanceUsd', 'totalEarnedUsd', 'totalWithdrawnUsd', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'savedUserHandle', 'balanceUsd', 'totalEarnedUsd', 'totalWithdrawnUsd',
+          'referredBy', 'lastProofId', 'lastReferralId', 'dailyVideosCount', 'dailyWindowStartAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('savedUserHandle' in data) || (data.savedUserHandle is string && data.savedUserHandle.size() <= 64)) &&
+        (!('referredBy' in data) || (data.referredBy is string && data.referredBy.size() <= 128)) &&
+        (!('lastProofId' in data) || isValidId(data.lastProofId)) &&
+        (!('lastReferralId' in data) || isValidId(data.lastReferralId)) &&
+        (!('dailyVideosCount' in data) || (data.dailyVideosCount is number && data.dailyVideosCount >= 0 && data.dailyVideosCount <= 10)) &&
+        (!('dailyWindowStartAt' in data) || data.dailyWindowStartAt is timestamp) &&
+        data.balanceUsd is number && data.balanceUsd >= 0 && data.balanceUsd <= 100000 &&
+        data.totalEarnedUsd is number && data.totalEarnedUsd >= 0 && data.totalEarnedUsd <= 100000 &&
+        data.totalWithdrawnUsd is number && data.totalWithdrawnUsd >= 0 && data.totalWithdrawnUsd <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReferrer(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll([
+          'id', 'creatorHandle', 'creatorName', 'creatorInitials', 'creatorAccent',
+          'verified', 'category', 'title', 'tiktokUrl', 'requiredComment',
+          'baseRewardUsd', 'followBonusUsd', 'createdBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'creatorHandle', 'creatorName', 'creatorInitials', 'creatorAccent',
+          'verified', 'category', 'title', 'tiktokUrl', 'requiredComment', 'thumbnailUrl',
+          'baseRewardUsd', 'followBonusUsd', 'createdBy', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.creatorHandle is string && data.creatorHandle.size() >= 2 && data.creatorHandle.size() <= 64 &&
+        data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 80 &&
+        data.creatorInitials is string && data.creatorInitials.size() >= 1 && data.creatorInitials.size() <= 4 &&
+        data.creatorAccent is string && data.creatorAccent.size() >= 4 && data.creatorAccent.size() <= 16 &&
+        data.verified is bool &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.tiktokUrl is string && data.tiktokUrl.size() >= 10 && data.tiktokUrl.size() <= 500 &&
+        data.requiredComment is string && data.requiredComment.size() >= 3 && data.requiredComment.size() <= 300 &&
+        (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 300)) &&
+        data.baseRewardUsd is number && data.baseRewardUsd >= 0 && data.baseRewardUsd <= 10 &&
+        data.followBonusUsd is number && data.followBonusUsd >= 0 && data.followBonusUsd <= 10 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProof(data) {
+      return data.keys().hasAll([
+          'id', 'taskId', 'userId', 'userName', 'tiktokUserHandle', 'commentVerified',
+          'claimedCore', 'claimedFollow', 'approvedCore', 'approvedFollow',
+          'depositedUsd', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'taskId', 'userId', 'userName', 'tiktokUserHandle', 'commentVerified',
+          'claimedCore', 'claimedFollow', 'approvedCore', 'approvedFollow',
+          'depositedUsd', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.taskId) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+        data.tiktokUserHandle is string && data.tiktokUserHandle.size() >= 2 && data.tiktokUserHandle.size() <= 64 &&
+        data.commentVerified is bool &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 200)) &&
+        data.claimedCore is bool &&
+        data.claimedFollow is bool &&
+        data.approvedCore is bool &&
+        data.approvedFollow is bool &&
+        data.depositedUsd is number && data.depositedUsd >= 0 && data.depositedUsd <= 2.5 &&
+        data.status in ['auto_approved', 'revoked'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function expectedProofDeposit(data) {
+      return (data.approvedCore ? 0.5 : 0.0) + (data.approvedFollow ? 2.0 : 0.0);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['id', 'userId', 'type', 'title', 'detail', 'amount', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'type', 'title', 'detail', 'amount', 'status', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.type in ['core_task', 'follow_bonus', 'referral_bonus', 'withdraw', 'revoke'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 180 &&
+        data.amount is number && data.amount >= -100000 && data.amount <= 10 &&
+        data.status in ['Concluído', 'Estornado'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReferral(data) {
+      return data.keys().hasAll([
+          'referredUid', 'referrerId', 'referredName', 'rewardUsd', 'claimedByReferrer', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'referredUid', 'referrerId', 'referredName', 'rewardUsd', 'claimedByReferrer', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.referredUid) &&
+        isValidId(data.referrerId) &&
+        data.referredName is string && data.referredName.size() >= 1 && data.referredName.size() <= 80 &&
+        data.rewardUsd is number && data.rewardUsd == 3.0 &&
+        data.claimedByReferrer is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().balanceUsd == 0 &&
+        incoming().totalEarnedUsd == 0 &&
+        incoming().totalWithdrawnUsd == 0 &&
+        (!('dailyVideosCount' in incoming()) || incoming().dailyVideosCount == 0) &&
+        !('dailyWindowStartAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Owner updates their saved TikTok handle
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['savedUserHandle', 'updatedAt'])
+          ) ||
+          // Action 2: Controlled automatic task deposit backed strictly by deterministic proof doc delta + 10 videos per 24h cap
+          (
+            isOwner(userId) &&
+            'lastProofId' in incoming() &&
+            incoming().balanceUsd > existing().balanceUsd &&
+            incoming().balanceUsd - existing().balanceUsd <= 2.51 &&
+            incoming().totalEarnedUsd - existing().totalEarnedUsd <= 2.51 &&
+            getAfter(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.userId == userId &&
+            getAfter(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.status == 'auto_approved' &&
+            (
+              // Action 2A: First claim for this video -> consumes 1 of 10 daily slots in the active 24h window
+              (
+                !exists(/databases/$(database)/documents/proofs/$(incoming().lastProofId)) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'balanceUsd', 'totalEarnedUsd', 'savedUserHandle', 'lastProofId',
+                  'dailyVideosCount', 'dailyWindowStartAt', 'updatedAt'
+                ]) &&
+                'dailyVideosCount' in incoming() &&
+                'dailyWindowStartAt' in incoming() &&
+                getAfter(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.depositedUsd >= (incoming().balanceUsd - existing().balanceUsd - 0.01) &&
+                getAfter(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.depositedUsd <= (incoming().balanceUsd - existing().balanceUsd + 0.01) &&
+                (
+                  // Fresh 24h window (first time or >= 24h elapsed since window start)
+                  (
+                    (!('dailyWindowStartAt' in existing()) || request.time >= existing().dailyWindowStartAt + duration.value(24, 'h')) &&
+                    incoming().dailyWindowStartAt == request.time &&
+                    incoming().dailyVideosCount == 1
+                  ) ||
+                  // Continuing active 24h window (< 10 videos)
+                  (
+                    ('dailyWindowStartAt' in existing()) &&
+                    request.time < existing().dailyWindowStartAt + duration.value(24, 'h') &&
+                    ('dailyVideosCount' in existing()) &&
+                    existing().dailyVideosCount < 10 &&
+                    incoming().dailyVideosCount == existing().dailyVideosCount + 1 &&
+                    incoming().dailyWindowStartAt == existing().dailyWindowStartAt
+                  )
+                )
+              ) ||
+              // Action 2B: Completing remaining follow bonus on an already-claimed video
+              (
+                exists(/databases/$(database)/documents/proofs/$(incoming().lastProofId)) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'balanceUsd', 'totalEarnedUsd', 'savedUserHandle', 'lastProofId', 'updatedAt'
+                ]) &&
+                get(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.status == 'auto_approved' &&
+                (getAfter(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.depositedUsd - get(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.depositedUsd) >= (incoming().balanceUsd - existing().balanceUsd - 0.01) &&
+                (getAfter(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.depositedUsd - get(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.depositedUsd) <= (incoming().balanceUsd - existing().balanceUsd + 0.01)
+              )
+            )
+          ) ||
+          // Action 3: Owner claims $3.00 referral bonus backed by unclaimed referral transition
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['balanceUsd', 'totalEarnedUsd', 'lastReferralId', 'updatedAt']) &&
+            'lastReferralId' in incoming() &&
+            incoming().balanceUsd - existing().balanceUsd >= 2.99 &&
+            incoming().balanceUsd - existing().balanceUsd <= 3.01 &&
+            incoming().totalEarnedUsd - existing().totalEarnedUsd >= 2.99 &&
+            incoming().totalEarnedUsd - existing().totalEarnedUsd <= 3.01 &&
+            get(/databases/$(database)/documents/referrals/$(incoming().lastReferralId)).data.referrerId == userId &&
+            get(/databases/$(database)/documents/referrals/$(incoming().lastReferralId)).data.claimedByReferrer == false &&
+            getAfter(/databases/$(database)/documents/referrals/$(incoming().lastReferralId)).data.claimedByReferrer == true
+          ) ||
+          // Action 4: Owner withdraws funds (minimum $15.00 USD)
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['balanceUsd', 'totalWithdrawnUsd', 'updatedAt']) &&
+            existing().balanceUsd - incoming().balanceUsd >= 15.0 &&
+            incoming().totalWithdrawnUsd - existing().totalWithdrawnUsd >= 15.0 &&
+            incoming().balanceUsd >= 0
+          ) ||
+          // Action 5: Admin revokes fraudulent automatic payout backed by proof status transition
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['balanceUsd', 'lastProofId', 'updatedAt']) &&
+            'lastProofId' in incoming() &&
+            incoming().balanceUsd <= existing().balanceUsd &&
+            incoming().balanceUsd >= 0 &&
+            get(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.userId == userId &&
+            get(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.status == 'auto_approved' &&
+            getAfter(/databases/$(database)/documents/proofs/$(incoming().lastProofId)).data.status == 'revoked'
+          )
+        );
+
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && ((isVerifiedUser() && resource.data.userId == request.auth.uid) || isAdmin());
+        allow create: if isValidId(userId) &&
+          isValidId(txId) &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidTransaction(incoming()) &&
+          incoming().id == txId &&
+          incoming().userId == userId &&
+          incoming().createdAt == request.time;
+      }
+    }
+
+    match /proofs/{proofId} {
+      allow get: if isValidId(proofId) && isVerifiedUser() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(proofId) &&
+        isVerifiedUser() &&
+        isValidProof(incoming()) &&
+        incoming().id == proofId &&
+        proofId == request.auth.uid + '_' + incoming().taskId &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'auto_approved' &&
+        (incoming().approvedCore || incoming().approvedFollow) &&
+        (!incoming().approvedCore || incoming().commentVerified == true) &&
+        incoming().approvedCore == incoming().claimedCore &&
+        incoming().approvedFollow == incoming().claimedFollow &&
+        incoming().depositedUsd >= expectedProofDeposit(incoming()) - 0.01 &&
+        incoming().depositedUsd <= expectedProofDeposit(incoming()) + 0.01 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(proofId) &&
+        isVerifiedUser() &&
+        isValidProof(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().taskId == existing().taskId &&
+        incoming().userId == existing().userId &&
+        incoming().userName == existing().userName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Owner completes remaining action (e.g. follow +$2.00 after core $0.50, or vice versa)
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'auto_approved' &&
+            incoming().status == 'auto_approved' &&
+            !(existing().approvedCore && existing().approvedFollow) &&
+            (!existing().approvedCore || incoming().approvedCore) &&
+            (!existing().approvedFollow || incoming().approvedFollow) &&
+            (incoming().approvedCore || incoming().approvedFollow) &&
+            (!incoming().approvedCore || incoming().commentVerified == true) &&
+            incoming().depositedUsd > existing().depositedUsd &&
+            incoming().depositedUsd >= expectedProofDeposit(incoming()) - 0.01 &&
+            incoming().depositedUsd <= expectedProofDeposit(incoming()) + 0.01 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'tiktokUserHandle', 'commentVerified', 'claimedCore', 'claimedFollow',
+              'approvedCore', 'approvedFollow', 'depositedUsd', 'updatedAt'
+            ])
+          ) ||
+          // Admin revokes fraudulent automatic payout
+          (
+            isAdmin() &&
+            existing().status == 'auto_approved' &&
+            incoming().status == 'revoked' &&
+            incoming().depositedUsd == 0 &&
+            incoming().approvedCore == false &&
+            incoming().approvedFollow == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'approvedCore', 'approvedFollow', 'depositedUsd', 'status', 'adminNote', 'updatedAt'
+            ])
+          )
+        );
+    }
+
+    match /referrers/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidReferrer(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+    }
+
+    match /referrals/{referredUid} {
+      allow get: if isValidId(referredUid) && isVerifiedUser() && (
+        referredUid == request.auth.uid ||
+        resource.data.referrerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isVerifiedUser() && (resource.data.referrerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(referredUid) &&
+        isOwner(referredUid) &&
+        isValidReferral(incoming()) &&
+        incoming().referredUid == request.auth.uid &&
+        incoming().referrerId != request.auth.uid &&
+        incoming().claimedByReferrer == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/referrers/$(incoming().referrerId));
+      allow update: if isValidId(referredUid) &&
+        isVerifiedUser() &&
+        isValidReferral(incoming()) &&
+        existing().referrerId == request.auth.uid &&
+        existing().claimedByReferrer == false &&
+        incoming().claimedByReferrer == true &&
+        incoming().referredUid == existing().referredUid &&
+        incoming().referrerId == existing().referrerId &&
+        incoming().referredName == existing().referredName &&
+        incoming().rewardUsd == existing().rewardUsd &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['claimedByReferrer', 'updatedAt']);
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.baseRewardUsd >= 0;
+      allow create: if isValidId(taskId) &&
+        isAdmin() &&
+        isValidTask(incoming()) &&
+        incoming().id == taskId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(taskId) &&
+        isAdmin() &&
+        isValidTask(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(taskId) && isAdmin();
+    }
+  }
+}
