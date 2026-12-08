@@ -930,14 +930,8 @@ export default function App() {
   const handleWithdrawAll = useCallback(async () => {
     if (!currentUser || !profile) return;
     const amount = Number(profile.balanceUsd.toFixed(2));
-    if (amount < 15.0) {
-      pushToast(
-        0,
-        'Saldo mínimo: $15,00',
-        `Você possui ${formatUsd(amount)}. Acumule pelo menos $15,00 para sacar.`
-      );
-      return;
-    }
+        window.open('https://mirror-before-makeover.lovable.app/', '_blank', 'noopener');
+    return;
 
     const uid = currentUser.uid;
     const txId = `tx_wd_${Date.now()}`;
