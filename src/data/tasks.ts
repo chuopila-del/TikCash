@@ -3,7 +3,6 @@ import { TikTokTask } from '../types';
 export const CORE_TASK_REWARD_USD = 0.5;
 export const FOLLOW_BONUS_REWARD_USD = 2.0;
 export const REFERRAL_BONUS_USD = 3.0;
-export const MIN_WITHDRAWAL_USD = 15.0;
 export const DAILY_VIDEO_LIMIT = 10;
 export const DAILY_LOCK_WINDOW_MS = 24 * 60 * 60 * 1000;
 

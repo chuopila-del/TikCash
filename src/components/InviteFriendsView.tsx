@@ -86,7 +86,7 @@ export function InviteFriendsView({
           <p className="font-mono-num text-3xl font-extrabold text-[#25F4EE] mt-2">
             {formatUsd(totalClaimedUsd)}
           </p>
-          <p className="text-xs text-white/50 mt-1.5">Somado ao seu saldo de saque</p>
+          <p className="text-xs text-white/50 mt-1.5">Somado ao saldo da carteira</p>
         </div>
       </div>
 
@@ -166,7 +166,7 @@ export function InviteFriendsView({
                 Nenhum amigo entrou pelo seu link ainda
               </p>
               <p className="text-xs text-white/45">
-                Copie o link ao lado e convide 5 amigos para garantir $15,00 USD direto para saque!
+                Copie o link ao lado e convide amigos para acumular +$3,00 USD por cada cadastro!
               </p>
             </div>
           ) : (

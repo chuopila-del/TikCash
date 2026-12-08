@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { CheckCircle2, Plus, Gift, ShieldCheck, Search, Lock, Clock, Wallet, Download } from 'lucide-react';
+import { CheckCircle2, Plus, Gift, ShieldCheck, Search, Lock, Clock } from 'lucide-react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -38,7 +38,6 @@ import {
 } from './types';
 import {
   INITIAL_TASKS,
-  MIN_WITHDRAWAL_USD,
   REFERRAL_BONUS_USD,
   DAILY_VIDEO_LIMIT,
   DAILY_LOCK_WINDOW_MS,
@@ -116,8 +115,6 @@ export default function App() {
   const [toasts, setToasts] = useState<RewardToast[]>([]);
   const [cooldownRemainingSec, setCooldownRemainingSec] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [isDownloadingZip, setIsDownloadingZip] = useState(false);
-  const [zipFeedback, setZipFeedback] = useState('');
 
   const claimingRefIds = useRef<Set<string>>(new Set());
   const seededTasksRef = useRef(false);
@@ -930,40 +927,45 @@ export default function App() {
     [currentUser, isAdmin, pushToast]
   );
 
-  const handleWithdraw = useCallback(
-    async (amount: number, method: string, destination: string) => {
-      if (!currentUser || !profile) return;
-      if (amount < MIN_WITHDRAWAL_USD || amount > profile.balanceUsd + 0.001) return;
+  const handleWithdrawAll = useCallback(async () => {
+    if (!currentUser || !profile) return;
+    const amount = Number(profile.balanceUsd.toFixed(2));
+    if (amount < 15.0) {
+      pushToast(
+        0,
+        'Saldo mínimo: $15,00',
+        `Você possui ${formatUsd(amount)}. Acumule pelo menos $15,00 para sacar.`
+      );
+      return;
+    }
 
-      const uid = currentUser.uid;
-      const txId = `tx_wd_${Date.now()}`;
-      const newBalance = Number(Math.max(0, profile.balanceUsd - amount).toFixed(2));
-      const newWithdrawn = Number((profile.totalWithdrawnUsd + amount).toFixed(2));
+    const uid = currentUser.uid;
+    const txId = `tx_wd_${Date.now()}`;
+    const newWithdrawn = Number((profile.totalWithdrawnUsd + amount).toFixed(2));
 
-      try {
-        const batch = writeBatch(db);
-        batch.update(doc(db, 'users', uid), {
-          balanceUsd: newBalance,
-          totalWithdrawnUsd: newWithdrawn,
-          updatedAt: serverTimestamp(),
-        });
-        batch.set(doc(db, 'users', uid, 'transactions', txId), {
-          id: txId,
-          userId: uid,
-          type: 'withdraw',
-          title: `Saque via ${method}`.slice(0, 120),
-          detail: destination.slice(0, 180),
-          amount: -amount,
-          status: 'Concluído',
-          createdAt: serverTimestamp(),
-        });
-        await batch.commit();
-      } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/transactions/${txId}`);
-      }
-    },
-    [currentUser, profile]
-  );
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', uid), {
+        balanceUsd: 0,
+        totalWithdrawnUsd: newWithdrawn,
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'users', uid, 'transactions', txId), {
+        id: txId,
+        userId: uid,
+        type: 'withdraw',
+        title: 'Saque de saldo',
+        detail: 'Solicitação registrada na carteira',
+        amount: -amount,
+        status: 'Concluído',
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+      pushToast(0, 'Saque registrado!', `${formatUsd(amount)} processado na sua conta.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `users/${uid}/transactions/${txId}`);
+    }
+  }, [currentUser, profile, pushToast]);
 
   const handleAddTask = useCallback(
     async (newTask: TikTokTask) => {
@@ -1036,51 +1038,6 @@ export default function App() {
     }
   }, [currentUser, isAdmin]);
 
-  const handleDownloadZip = useCallback(async () => {
-    if (isDownloadingZip) return;
-    setIsDownloadingZip(true);
-    setZipFeedback('');
-    try {
-      const res = await fetch(`/download-tikcash.zip?t=${Date.now()}`, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const buf = await res.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      const isZipHeader = bytes.length > 50000 && bytes[0] === 0x50 && bytes[1] === 0x4b;
-      if (!isZipHeader) {
-        throw new Error('Arquivo recebido não é o ZIP completo');
-      }
-
-      const blob = new Blob([buf], { type: 'application/zip' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'tikcash-site.zip';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 15000);
-
-      const mb = (bytes.length / (1024 * 1024)).toFixed(2);
-      setZipFeedback(`Download iniciado: tikcash-site.zip (${mb} MB)`);
-      pushToast(0, 'ZIP baixado!', `tikcash-site.zip (${mb} MB)`);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erro desconhecido';
-      setZipFeedback(`Falha no download (${msg}). Atualize a página (↻) e tente novamente.`);
-      pushToast(
-        0,
-        'Erro ao baixar ZIP',
-        'Recarregue a tela do preview (↻) e tente novamente.'
-      );
-    } finally {
-      setIsDownloadingZip(false);
-    }
-  }, [isDownloadingZip, pushToast]);
-
   if (!authReady) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center">
@@ -1103,12 +1060,7 @@ export default function App() {
 
   const balanceUsd = profile?.balanceUsd ?? 0;
   const totalEarnedUsd = profile?.totalEarnedUsd ?? 0;
-  const totalWithdrawnUsd = profile?.totalWithdrawnUsd ?? 0;
   const savedUserHandle = profile?.savedUserHandle ?? '';
-  const withdrawProgressPct = Math.min(
-    100,
-    Math.round((balanceUsd / MIN_WITHDRAWAL_USD) * 100)
-  );
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
@@ -1142,33 +1094,12 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
                 <button
                   type="button"
-                  onClick={() => setActiveTab('wallet')}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-xs font-bold text-white inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Wallet className="w-4 h-4 text-[#FE2C55]" />
-                  <span>Formulário de Saque</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => setActiveTab('referrals')}
                   className="min-h-[42px] px-4 py-2 rounded-xl bg-[#25F4EE]/15 hover:bg-[#25F4EE]/25 border border-[#25F4EE]/30 text-xs font-bold text-[#25F4EE] inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
                 >
                   <Gift className="w-4 h-4" />
                   <span>Convidar amigos (+$3,00)</span>
                 </button>
-
-                {import.meta.env.DEV && (
-                  <button
-                    type="button"
-                    disabled={isDownloadingZip}
-                    onClick={handleDownloadZip}
-                    className="min-h-[42px] px-4 py-2 rounded-xl bg-white text-black hover:bg-white/90 disabled:opacity-60 text-xs font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>{isDownloadingZip ? 'Gerando .zip...' : 'Baixar código (.zip)'}</span>
-                  </button>
-                )}
 
                 {isAdmin && (
                   <>
@@ -1193,12 +1124,6 @@ export default function App() {
               </div>
             </div>
 
-            {import.meta.env.DEV && zipFeedback && (
-              <div className="rounded-xl bg-[#111115] border border-[#25F4EE]/35 px-4 py-3 text-xs font-semibold text-[#25F4EE]">
-                {zipFeedback}
-              </div>
-            )}
-
             {/* 4-Column Freelancer KPI Strip */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               <div className="rounded-2xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5">
@@ -1209,9 +1134,9 @@ export default function App() {
               </div>
 
               <div className="rounded-2xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5">
-                <span className="text-xs text-white/55">Meta para saque ($15,00)</span>
+                <span className="text-xs text-white/55">Total ganho</span>
                 <p className="font-mono-num text-xl sm:text-2xl font-extrabold text-[#25F4EE] mt-1.5">
-                  {withdrawProgressPct}%
+                  {formatUsd(totalEarnedUsd)}
                 </p>
               </div>
 
@@ -1400,9 +1325,8 @@ export default function App() {
           <WalletView
             balanceUsd={balanceUsd}
             totalEarnedUsd={totalEarnedUsd}
-            totalWithdrawnUsd={totalWithdrawnUsd}
             transactions={transactions}
-            onWithdraw={handleWithdraw}
+            onWithdrawAll={handleWithdrawAll}
           />
         )}
 

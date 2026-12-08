@@ -75,7 +75,7 @@ export function LoginScreen({
                 Entrar na sua conta
               </h2>
               <p className="text-xs text-white/55">
-                Seu saldo, trabalhos concluídos e convites ficam salvos com segurança. Saque mínimo de $15,00 USD.
+                Seu saldo, trabalhos concluídos e convites ficam salvos com segurança na sua conta.
               </p>
             </div>
 
@@ -138,7 +138,7 @@ export function LoginScreen({
 
       <footer className="max-w-5xl w-full mx-auto text-xs text-white/40 flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-white/[0.06]">
         <span>TikCash Freelancer</span>
-        <span>Pagamentos em USD · Mínimo de saque $15,00</span>
+        <span>Pagamentos em USD · Tarefas verificadas</span>
       </footer>
     </div>
   );
